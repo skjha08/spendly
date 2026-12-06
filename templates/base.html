@@ -35,8 +35,13 @@
                 <a href="#" class="nav-link">Pricing</a>
                 <a href="#" class="nav-link">FAQ</a>
                 <span class="nav-divider" aria-hidden="true"></span>
+                {% if current_user %}
+                <span class="nav-user">{{ current_user["name"] }}</span>
+                <a href="{{ url_for('logout') }}" class="nav-signin">Sign out</a>
+                {% else %}
                 <a href="{{ url_for('login') }}" class="nav-signin">Sign in</a>
                 <a href="{{ url_for('register') }}" class="nav-cta">Get started</a>
+                {% endif %}
             </div>
         </div>
     </nav>

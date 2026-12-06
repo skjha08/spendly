@@ -3,9 +3,13 @@ from contextlib import closing
 from datetime import date
 from pathlib import Path
 
-from werkzeug.security import generate_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 DB_PATH = Path(__file__).resolve().parent.parent / "expense_tracker.db"
+
+# Checked against when an email is unknown, so a failed login costs one hash
+# verification whether or not the account exists.
+_DUMMY_HASH = generate_password_hash("not-a-real-password")
 
 # (day of month, amount, category, description); days <= 28 are valid in any month
 SAMPLE_EXPENSES = (
@@ -98,3 +102,23 @@ def get_user_by_email(email):
             "SELECT * FROM users WHERE email = ?",
             (email.strip().lower(),),
         ).fetchone()
+
+
+def get_user_by_id(user_id):
+    """Return the user row with this id, or None."""
+    with closing(get_db()) as conn:
+        return conn.execute(
+            "SELECT * FROM users WHERE id = ?",
+            (user_id,),
+        ).fetchone()
+
+
+def verify_user(email, password):
+    """Return the user row if the email and password match, otherwise None."""
+    user = get_user_by_email(email)
+    if user is None:
+        check_password_hash(_DUMMY_HASH, password)
+        return None
+    if check_password_hash(user["password_hash"], password):
+        return user
+    return None
