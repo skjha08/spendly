@@ -1,12 +1,23 @@
-from flask import Flask, render_template
+import sqlite3
 
-from database.db import get_db, init_db, seed_db  # noqa: F401
+from flask import Flask, redirect, render_template, request, url_for
+
+from database.db import create_user, get_db, init_db, seed_db  # noqa: F401
 
 app = Flask(__name__)
 
 with app.app_context():
     init_db()
     seed_db()
+
+
+def _is_valid_email(email):
+    """Basic shape check: one '@', text on both sides, a dot inside the domain."""
+    if any(char.isspace() for char in email) or email.count("@") != 1:
+        return False
+    local, _, domain = email.partition("@")
+    return bool(local) and "." in domain and not domain.startswith(".") \
+        and not domain.endswith(".")
 
 
 # ------------------------------------------------------------------ #
@@ -18,9 +29,35 @@ def landing():
     return render_template("landing.html")
 
 
-@app.route("/register")
+@app.route("/register", methods=["GET", "POST"])
 def register():
-    return render_template("register.html")
+    if request.method == "GET":
+        return render_template("register.html")
+
+    raw_name = request.form.get("name", "")
+    raw_email = request.form.get("email", "")
+    password = request.form.get("password", "")
+    name = raw_name.strip()
+    email = raw_email.strip().lower()
+
+    error = None
+    if not name:
+        error = "Please enter your name."
+    elif not _is_valid_email(email):
+        error = "Please enter a valid email address."
+    elif len(password) < 8:
+        error = "Password must be at least 8 characters."
+    else:
+        try:
+            create_user(name, email, password)
+        except sqlite3.IntegrityError:
+            error = "An account with that email already exists."
+
+    if error:
+        return render_template(
+            "register.html", error=error, name=raw_name, email=raw_email
+        )
+    return redirect(url_for("login"))
 
 
 @app.route("/login")
