@@ -96,7 +96,7 @@ pytest -s
 | `GET, POST /register` | Implemented — renders `register.html`, creates the user |
 | `GET, POST /login` | Implemented — renders `login.html`, starts the session |
 | `GET /logout` | Implemented — clears the session, redirects to `/` |
-| `GET /profile` | Stub — Step 4 |
+| `GET /profile` | Implemented — renders `profile.html`, login required (redirects to `/login`) |
 | `GET /expenses/add` | Stub — Step 7 |
 | `GET /expenses/<id>/edit` | Stub — Step 8 |
 | `GET /expenses/<id>/delete` | Stub — Step 9 |

@@ -122,3 +122,51 @@ def verify_user(email, password):
     if check_password_hash(user["password_hash"], password):
         return user
     return None
+
+
+def get_expense_summary(user_id):
+    """Return totals for one user: total_spent, expense_count, top_category.
+
+    top_category is None when the user has no expenses; ties on the summed
+    amount are broken alphabetically.
+    """
+    with closing(get_db()) as conn:
+        totals = conn.execute(
+            "SELECT COALESCE(SUM(amount), 0) AS total_spent,"
+            " COUNT(*) AS expense_count"
+            " FROM expenses WHERE user_id = ?",
+            (user_id,),
+        ).fetchone()
+        top = conn.execute(
+            "SELECT category FROM expenses WHERE user_id = ?"
+            " GROUP BY category"
+            " ORDER BY ROUND(SUM(amount), 2) DESC, category ASC LIMIT 1",
+            (user_id,),
+        ).fetchone()
+    return {
+        "total_spent": float(totals["total_spent"]),
+        "expense_count": totals["expense_count"],
+        "top_category": top["category"] if top else None,
+    }
+
+
+def get_category_breakdown(user_id):
+    """Return rows (category, total, count) for one user, biggest total first."""
+    with closing(get_db()) as conn:
+        return conn.execute(
+            "SELECT category, SUM(amount) AS total, COUNT(*) AS count"
+            " FROM expenses WHERE user_id = ?"
+            " GROUP BY category"
+            " ORDER BY ROUND(SUM(amount), 2) DESC, category ASC",
+            (user_id,),
+        ).fetchall()
+
+
+def get_recent_expenses(user_id, limit=10):
+    """Return up to `limit` rows (id, date, category, description, amount), newest first."""
+    with closing(get_db()) as conn:
+        return conn.execute(
+            "SELECT id, date, category, description, amount FROM expenses"
+            " WHERE user_id = ? ORDER BY date DESC, id DESC LIMIT ?",
+            (user_id, limit),
+        ).fetchall()

@@ -36,7 +36,7 @@
                 <a href="#" class="nav-link">FAQ</a>
                 <span class="nav-divider" aria-hidden="true"></span>
                 {% if current_user %}
-                <span class="nav-user">{{ current_user["name"] }}</span>
+                <a href="{{ url_for('profile') }}" class="nav-user"{% if request.endpoint == 'profile' %} aria-current="page"{% endif %}>{{ current_user["name"] }}</a>
                 <a href="{{ url_for('logout') }}" class="nav-signin">Sign out</a>
                 {% else %}
                 <a href="{{ url_for('login') }}" class="nav-signin">Sign in</a>
