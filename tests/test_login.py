@@ -36,24 +36,25 @@ def test_form_action_uses_url_for(client):
     assert 'action="/spendly/login"' in response.get_data(as_text=True)
 
 
-def test_signed_in_get_redirects_to_landing(client):
+def test_signed_in_get_redirects_to_profile(client):
     post_login(client)
     response = client.get("/login")
     assert response.status_code == 302
-    assert response.headers["Location"].endswith("/")
+    assert response.headers["Location"].endswith("/profile")
 
 
-def test_signed_in_post_redirects_to_landing(client):
+def test_signed_in_post_redirects_to_profile(client):
     post_login(client)
     response = post_login(client, email="nobody@example.com")
     assert response.status_code == 302
+    assert response.headers["Location"].endswith("/profile")
 
 
-def test_signed_in_get_register_redirects_to_landing(client):
+def test_signed_in_get_register_redirects_to_profile(client):
     post_login(client)
     response = client.get("/register")
     assert response.status_code == 302
-    assert response.headers["Location"].endswith("/")
+    assert response.headers["Location"].endswith("/profile")
 
 
 def test_signed_in_post_register_creates_no_user(client, user_count):
@@ -64,7 +65,7 @@ def test_signed_in_post_register_creates_no_user(client, user_count):
         data={"name": "Asha Rao", "email": "asha@example.com", "password": "secret123"},
     )
     assert response.status_code == 302
-    assert response.headers["Location"].endswith("/")
+    assert response.headers["Location"].endswith("/profile")
     assert user_count() == before
 
 
@@ -75,7 +76,7 @@ def test_signed_in_post_register_creates_no_user(client, user_count):
 def test_valid_login_redirects_and_sets_session(client, fetch_user):
     response = post_login(client)
     assert response.status_code == 302
-    assert response.headers["Location"].endswith("/")
+    assert response.headers["Location"].endswith("/profile")
     assert session_user_id(client) == fetch_user(DEMO["email"])["id"]
 
 

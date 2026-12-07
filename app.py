@@ -1,12 +1,14 @@
 import os
 import sqlite3
+from datetime import datetime
 
 from flask import (
     Flask, g, redirect, render_template, request, session, url_for,
 )
 
 from database.db import (  # noqa: F401
-    create_user, get_db, get_user_by_id, init_db, seed_db, verify_user,
+    create_user, get_category_breakdown, get_db, get_expense_summary,
+    get_recent_expenses, get_user_by_id, init_db, seed_db, verify_user,
 )
 
 app = Flask(__name__)
@@ -26,6 +28,34 @@ def _is_valid_email(email):
     local, _, domain = email.partition("@")
     return bool(local) and "." in domain and not domain.startswith(".") \
         and not domain.endswith(".")
+
+
+def _initials(name):
+    """First letter of the first and last word, uppercased ("Demo User" -> "DU")."""
+    words = name.split()
+    if not words:
+        return ""
+    if len(words) == 1:
+        return words[0][0].upper()
+    return (words[0][0] + words[-1][0]).upper()
+
+
+def _member_since(created_at):
+    """Turn a stored 'YYYY-MM-DD HH:MM:SS' timestamp into 'December 2026'."""
+    try:
+        return datetime.strptime(created_at, "%Y-%m-%d %H:%M:%S").strftime("%B %Y")
+    except (TypeError, ValueError):
+        return None
+
+
+@app.template_filter("date_label")
+def date_label(value):
+    """Turn an ISO date ('2026-12-27') into '27 Dec 2026'; leave bad input as is."""
+    try:
+        parsed = datetime.strptime(value, "%Y-%m-%d")
+    except (TypeError, ValueError):
+        return value
+    return f"{parsed.day} {parsed.strftime('%b %Y')}"
 
 
 @app.before_request
@@ -54,7 +84,7 @@ def landing():
 @app.route("/register", methods=["GET", "POST"])
 def register():
     if g.current_user:
-        return redirect(url_for("landing"))
+        return redirect(url_for("profile"))
     if request.method == "GET":
         return render_template("register.html")
 
@@ -87,7 +117,7 @@ def register():
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if g.current_user:
-        return redirect(url_for("landing"))
+        return redirect(url_for("profile"))
     if request.method == "GET":
         return render_template("login.html")
 
@@ -109,7 +139,7 @@ def login():
 
     session.clear()
     session["user_id"] = user["id"]
-    return redirect(url_for("landing"))
+    return redirect(url_for("profile"))
 
 
 @app.route("/logout")
@@ -128,14 +158,29 @@ def privacy():
     return render_template("privacy.html")
 
 
+@app.route("/profile")
+def profile():
+    if not g.current_user:
+        return redirect(url_for("login"))
+    current = g.current_user
+    user = {
+        "name": current["name"],
+        "email": current["email"],
+        "initials": _initials(current["name"]),
+        "member_since": _member_since(current["created_at"]),
+    }
+    return render_template(
+        "profile.html",
+        user=user,
+        summary=get_expense_summary(current["id"]),
+        categories=get_category_breakdown(current["id"]),
+        recent=get_recent_expenses(current["id"]),
+    )
+
+
 # ------------------------------------------------------------------ #
 # Placeholder routes — students will implement these                  #
 # ------------------------------------------------------------------ #
-
-@app.route("/profile")
-def profile():
-    return "Profile page — coming in Step 4"
-
 
 @app.route("/expenses/add")
 def add_expense():
