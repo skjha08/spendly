@@ -150,16 +150,46 @@ def get_expense_summary(user_id):
     }
 
 
+def _whole_percentages(amounts):
+    """Return whole-number shares of the total, in input order, summing to 100.
+
+    Largest-remainder method on whole paise, so float error cannot change the
+    result; equal remainders favour the earlier entry. [] gives []; a total of
+    0 or less gives all zeros.
+    """
+    paise = [round(amount * 100) for amount in amounts]
+    total = sum(paise)
+    if total <= 0:
+        return [0] * len(paise)
+    shares = [divmod(p * 100, total) for p in paise]
+    result = [whole for whole, _ in shares]
+    leftover = 100 - sum(result)
+    by_remainder = sorted(range(len(shares)), key=lambda i: (-shares[i][1], i))
+    for i in by_remainder[:leftover]:
+        result[i] += 1
+    return result
+
+
 def get_category_breakdown(user_id):
-    """Return rows (category, total, count) for one user, biggest total first."""
+    """Return one dict per category (category, total, count, pct), biggest total first.
+
+    Ties on total are broken alphabetically. pct is the whole-number share of
+    the user's spending; across all categories the shares add up to 100.
+    """
     with closing(get_db()) as conn:
-        return conn.execute(
+        rows = conn.execute(
             "SELECT category, SUM(amount) AS total, COUNT(*) AS count"
             " FROM expenses WHERE user_id = ?"
             " GROUP BY category"
             " ORDER BY ROUND(SUM(amount), 2) DESC, category ASC",
             (user_id,),
         ).fetchall()
+    pcts = _whole_percentages([row["total"] for row in rows])
+    return [
+        {"category": row["category"], "total": row["total"],
+         "count": row["count"], "pct": pct}
+        for row, pct in zip(rows, pcts)
+    ]
 
 
 def get_recent_expenses(user_id, limit=10):

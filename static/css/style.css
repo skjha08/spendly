@@ -64,6 +64,9 @@ body {
 
 a { color: inherit; text-decoration: none; }
 
+/* Hidden SVG symbol sprite — takes no space in the layout */
+.svg-sprite { position: absolute; }
+
 /* ------------------------------------------------------------------ */
 /* Navbar                                                              */
 /* ------------------------------------------------------------------ */

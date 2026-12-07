@@ -54,12 +54,10 @@
             <h2 class="profile-section-title" id="categories-title">Spending by category</h2>
             <ul class="profile-categories">
                 {% for row in categories %}
-                {% set pct = (row.total / summary.total_spent * 100) if summary.total_spent > 0 else 0 %}
                 <li class="profile-category">
                     <span class="profile-category-name">{{ row.category }}</span>
-                    <span class="profile-bar" aria-hidden="true">
-                        <span class="profile-bar-fill" style="width: {{ pct|round(1) }}%"></span>
-                    </span>
+                    <meter class="profile-bar" min="0" max="100" value="{{ row.pct }}" aria-hidden="true"></meter>
+                    <span class="profile-category-pct">{{ row.pct }}%</span>
                     <span class="profile-category-amount">₹{{ "%.2f"|format(row.total) }}</span>
                     <span class="profile-category-count">{{ row.count }} {{ "expense" if row.count == 1 else "expenses" }}</span>
                 </li>
