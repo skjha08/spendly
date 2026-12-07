@@ -75,17 +75,47 @@ def test_summary_shows_seeded_totals(client):
     assert "₹85.20" in html
 
 
-def test_categories_are_sorted_by_total(client):
+def category_section(html):
+    return html.split("Spending by category", 1)[1].split("Recent expenses", 1)[0]
+
+
+def category_rows(html):
+    rows = re.findall(r'<li class="profile-category">(.*?)</li>',
+                      category_section(html), re.S)
+    return {re.search(r'profile-category-name">([^<]+)<', row).group(1): row
+            for row in rows}
+
+
+def test_categories_sorted_with_whole_percentages(client):
     post_login(client)
     html = profile_html(client)
-    section = html.split("Spending by category", 1)[1].split("Recent expenses", 1)[0]
+    section = category_section(html)
     names = re.findall(r'profile-category-name">([^<]+)<', section)
     assert names == ["Bills", "Shopping", "Food", "Transport",
                      "Health", "Entertainment", "Other"]
-    widths = re.findall(r'style="width: ([\d.]+)%"', section)
-    # Each bar is that category's share of the 281.84 total, to 1 decimal place.
-    expected = [85.20, 60.75, 44.90, 40.00, 25.00, 15.99, 10.00]
-    assert [float(w) for w in widths] == [round(v / 281.84 * 100, 1) for v in expected]
+    # Shares of the 281.84 total are 30.23, 21.56, 15.93, 14.19, 8.87, 5.67
+    # and 3.55. Plain rounding gives 30+22+16+14+9+6+4 = 101, so the shares
+    # use largest-remainder rounding: floor each, then hand the 4 leftover
+    # points to the largest remainders (Food, Health, Entertainment,
+    # Shopping) — Other stays at 3 and the total is exactly 100.
+    expected = ["30", "22", "16", "14", "9", "6", "3"]
+    values = re.findall(r'<meter\b[^>]*\bvalue="(\d+)"', section)
+    assert values == expected
+    pcts = re.findall(r'profile-category-pct">(\d+)%<', section)
+    assert pcts == expected
+    assert sum(map(int, pcts)) == 100
+    assert section.count("<meter") == 7
+    assert "profile-bar-fill" not in section
+
+
+def test_category_rows_show_amount_and_count(client):
+    post_login(client)
+    html = profile_html(client)
+    assert "₹85.20" in category_section(html)
+    rows = category_rows(html)
+    assert 'profile-category-amount">₹85.20<' in rows["Bills"]
+    assert 'profile-category-count">2 expenses<' in rows["Food"]
+    assert 'profile-category-count">1 expense<' in rows["Bills"]
 
 
 def test_recent_expenses_newest_first(client):
@@ -193,6 +223,11 @@ def test_navbar_links_to_profile_on_other_pages(client):
 def test_page_has_no_inline_style_block(client):
     post_login(client)
     assert "<style" not in profile_html(client)
+
+
+def test_page_has_no_style_attribute(client):
+    post_login(client)
+    assert not re.search(r'\sstyle=', profile_html(client))
 
 
 def test_profile_css_has_no_hex_colours():
