@@ -7,6 +7,16 @@
 {% endblock %}
 
 {% block content %}
+{% set filter_active = filter_start or filter_end %}
+{% macro range_phrase() -%}
+    {%- if filter_start and filter_end -%}
+        {{ filter_start|date_label }} – {{ filter_end|date_label }}
+    {%- elif filter_start -%}
+        from {{ filter_start|date_label }}
+    {%- else -%}
+        up to {{ filter_end|date_label }}
+    {%- endif -%}
+{%- endmacro %}
 <div class="profile-page">
 
     <section class="profile-band">
@@ -25,6 +35,38 @@
 
     <div class="profile-body">
 
+        <section class="profile-filter" aria-label="Filter by date">
+            <nav class="profile-filter-presets" aria-label="Quick date ranges">
+                {% for preset in presets %}
+                {% set is_active = preset.start == filter_start and preset.end == filter_end %}
+                <a href="{{ url_for('profile', start=preset.start, end=preset.end) }}"
+                   class="profile-filter-preset{% if is_active %} is-active{% endif %}"
+                   {%- if is_active %} aria-current="true"{% endif %}>{{ preset.label }}</a>
+                {% endfor %}
+            </nav>
+            <form class="profile-filter-form" method="get" action="{{ url_for('profile') }}">
+                <div class="profile-filter-field">
+                    <label for="filter-start">From</label>
+                    <input class="form-input" type="date" id="filter-start" name="start" value="{{ form_start }}">
+                </div>
+                <div class="profile-filter-field">
+                    <label for="filter-end">To</label>
+                    <input class="form-input" type="date" id="filter-end" name="end" value="{{ form_end }}">
+                </div>
+                <button type="submit" class="btn-primary">Apply</button>
+                {% if filter_active %}
+                <a href="{{ url_for('profile') }}" class="btn-ghost">Clear</a>
+                {% endif %}
+            </form>
+            {% if filter_error %}
+            <p class="profile-filter-error" role="alert">{{ filter_error }}</p>
+            {% endif %}
+        </section>
+
+        {% if filter_active %}
+        <p class="profile-range-label">Showing {{ range_phrase() }}</p>
+        {% endif %}
+
         <section class="profile-stats" aria-label="Spending summary">
             <div class="profile-stat profile-stat-lead">
                 <p class="profile-stat-label">Total spent</p>
@@ -40,7 +82,15 @@
             </div>
         </section>
 
-        {% if summary.expense_count == 0 %}
+        {% if summary.expense_count == 0 and filter_active %}
+
+        <section class="profile-card profile-empty">
+            <h2 class="profile-section-title">No expenses in this period</h2>
+            <p class="profile-empty-text">Try a different date range, or clear the filter to see everything.</p>
+            <a href="{{ url_for('profile') }}" class="btn-ghost">Clear filter</a>
+        </section>
+
+        {% elif summary.expense_count == 0 %}
 
         <section class="profile-card profile-empty">
             <h2 class="profile-section-title">No expenses yet</h2>
@@ -69,7 +119,7 @@
             <h2 class="profile-section-title" id="recent-title">Recent expenses</h2>
             <div class="profile-table-wrap">
                 <table class="profile-table">
-                    <caption class="visually-hidden">Your most recent expenses, newest first</caption>
+                    <caption class="visually-hidden">Your most recent expenses{% if filter_active %} {{ range_phrase() }}{% endif %}, newest first</caption>
                     <thead>
                         <tr>
                             <th scope="col">Date</th>
