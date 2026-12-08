@@ -1,6 +1,7 @@
+import calendar
 import os
 import sqlite3
-from datetime import datetime
+from datetime import date, datetime
 
 from flask import (
     Flask, g, redirect, render_template, request, session, url_for,
@@ -46,6 +47,55 @@ def _member_since(created_at):
         return datetime.strptime(created_at, "%Y-%m-%d %H:%M:%S").strftime("%B %Y")
     except (TypeError, ValueError):
         return None
+
+
+def _parse_date_range(args):
+    """Read the optional start/end filter from query args.
+
+    Returns (start, end, error). Dates are normalised ISO strings or None;
+    on bad input both are None and error holds a message for the user.
+    """
+    parsed = {}
+    for key in ("start", "end"):
+        value = (args.get(key) or "").strip()
+        if not value:
+            parsed[key] = None
+            continue
+        try:
+            parsed[key] = datetime.strptime(value, "%Y-%m-%d").date()
+        except ValueError:
+            return None, None, "Please enter dates as YYYY-MM-DD."
+    start, end = parsed["start"], parsed["end"]
+    if start and end and start > end:
+        return None, None, "Start date must be on or before the end date."
+    return (
+        start.isoformat() if start else None,
+        end.isoformat() if end else None,
+        None,
+    )
+
+
+def _month_bounds(year, month):
+    """Return the first and last day of a month as ISO strings."""
+    last_day = calendar.monthrange(year, month)[1]
+    return date(year, month, 1).isoformat(), date(year, month, last_day).isoformat()
+
+
+def _date_presets(today):
+    """Return the quick-filter presets as dicts of label, start and end."""
+    if today.month == 1:
+        last_year, last_month = today.year - 1, 12
+    else:
+        last_year, last_month = today.year, today.month - 1
+    this_start, this_end = _month_bounds(today.year, today.month)
+    last_start, last_end = _month_bounds(last_year, last_month)
+    return [
+        {"label": "This month", "start": this_start, "end": this_end},
+        {"label": "Last month", "start": last_start, "end": last_end},
+        {"label": "This year", "start": date(today.year, 1, 1).isoformat(),
+         "end": date(today.year, 12, 31).isoformat()},
+        {"label": "All time", "start": None, "end": None},
+    ]
 
 
 @app.template_filter("date_label")
@@ -169,12 +219,24 @@ def profile():
         "initials": _initials(current["name"]),
         "member_since": _member_since(current["created_at"]),
     }
+    start, end, error = _parse_date_range(request.args)
+    if error:
+        form_start = request.args.get("start", "")
+        form_end = request.args.get("end", "")
+    else:
+        form_start, form_end = start or "", end or ""
     return render_template(
         "profile.html",
         user=user,
-        summary=get_expense_summary(current["id"]),
-        categories=get_category_breakdown(current["id"]),
-        recent=get_recent_expenses(current["id"]),
+        summary=get_expense_summary(current["id"], start_date=start, end_date=end),
+        categories=get_category_breakdown(current["id"], start_date=start, end_date=end),
+        recent=get_recent_expenses(current["id"], start_date=start, end_date=end),
+        filter_start=start,
+        filter_end=end,
+        filter_error=error,
+        form_start=form_start,
+        form_end=form_end,
+        presets=_date_presets(date.today()),
     )
 
 

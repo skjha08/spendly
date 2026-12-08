@@ -139,11 +139,102 @@
 
 /* Cards ------------------------------------------------------------- */
 
-.profile-card {
+.profile-card,
+.profile-filter {
     background: var(--paper-card);
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
     padding: 1.5rem;
+}
+
+/* Date filter ------------------------------------------------------- */
+
+.profile-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem 1.5rem;
+}
+
+.profile-filter-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.profile-filter-preset {
+    display: inline-block;
+    padding: 0.45rem 0.95rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--ink-soft);
+    font-size: 0.875rem;
+    white-space: nowrap;
+    transition: color 0.2s, border-color 0.2s, background 0.2s;
+}
+
+.profile-filter-preset:hover {
+    color: var(--ink);
+    border-color: var(--ink-faint);
+}
+
+.profile-filter-preset:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.profile-filter-preset.is-active {
+    background: var(--accent-light);
+    border-color: var(--accent-light);
+    color: var(--accent);
+    font-weight: 500;
+}
+
+.profile-filter-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem;
+}
+
+.profile-filter-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.profile-filter-field label {
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--ink-soft);
+}
+
+.profile-filter-field .form-input {
+    width: auto;
+    min-width: 0;
+    padding: 0.55rem 0.75rem;
+}
+
+.profile-filter-form .btn-primary,
+.profile-filter-form .btn-ghost {
+    padding: 0.6rem 1.25rem;
+    text-align: center;
+}
+
+.profile-filter-error {
+    flex-basis: 100%;
+    background: var(--danger-light);
+    color: var(--danger);
+    border-radius: var(--radius-sm);
+    padding: 0.75rem 1rem;
+    font-size: 0.875rem;
+}
+
+.profile-range-label {
+    color: var(--ink-muted);
+    font-size: 0.9rem;
+    margin-bottom: -0.75rem;
 }
 
 .profile-section-title {
@@ -340,7 +431,17 @@
 
     .profile-stat-lead .profile-stat-value { font-size: 3rem; }
 
-    .profile-card { padding: 1.25rem 1rem; }
+    .profile-card,
+    .profile-filter { padding: 1.25rem 1rem; }
+
+    /* Presets sit above the form; the date fields stack full width. */
+    .profile-filter,
+    .profile-filter-form {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .profile-filter-field .form-input { width: 100%; }
 
     .profile-category {
         grid-template-columns: 1fr auto auto;
