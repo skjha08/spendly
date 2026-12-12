@@ -1,21 +1,27 @@
 import calendar
 import os
+import re
 import sqlite3
 from datetime import date, datetime
+from decimal import Decimal
 
 from flask import (
     Flask, g, redirect, render_template, request, session, url_for,
 )
 
 from database.db import (  # noqa: F401
-    create_user, get_category_breakdown, get_db, get_expense_summary,
-    get_recent_expenses, get_user_by_id, init_db, seed_db, verify_user,
+    CATEGORIES, create_expense, create_user, get_category_breakdown, get_db,
+    get_expense_summary, get_recent_expenses, get_user_by_id, init_db, seed_db,
+    verify_user,
 )
 
 app = Flask(__name__)
 # DEVELOPMENT-ONLY fallback so the app starts with no setup. Set the
 # SECRET_KEY environment variable to a long random value in any real deployment.
 app.secret_key = os.environ.get("SECRET_KEY", "dev-only-insecure-key-change-me")
+# Browsers then withhold the session cookie on cross-site POSTs, a first layer
+# against CSRF. Token checks on every form POST are still a separate task.
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 with app.app_context():
     init_db()
@@ -73,6 +79,66 @@ def _parse_date_range(args):
         end.isoformat() if end else None,
         None,
     )
+
+
+# ASCII digits only: Decimal() alone would also accept "1_000" and non-ASCII digits.
+_AMOUNT_RE = re.compile(r"(\d+\.?\d*|\.\d+)", re.ASCII)
+_MAX_AMOUNT = Decimal("9999999.99")
+_CENT = Decimal("0.01")
+_MAX_DESCRIPTION = 200
+_AMOUNT_ERROR = "Please enter an amount greater than 0, with at most 2 decimal places."
+
+
+def _parse_amount(raw_amount):
+    """Return the amount as a Decimal, or None if it is not a valid amount.
+
+    Valid means: plain ASCII digits with an optional decimal point, greater
+    than 0, at most _MAX_AMOUNT, and at most 2 decimal places.
+    """
+    raw_amount = (raw_amount or "").strip()
+    if len(raw_amount) > 20 or not _AMOUNT_RE.fullmatch(raw_amount):
+        return None
+    # The regex allows only digits and one dot, so Decimal() cannot raise here
+    # and nan/inf/exponents never get this far.
+    amount = Decimal(raw_amount)
+    if not 0 < amount <= _MAX_AMOUNT or amount != amount.quantize(_CENT):
+        return None
+    return amount
+
+
+def _parse_expense_form(form):
+    """Validate the add-expense form.
+
+    Returns (values, error). On success values holds amount (float, 2 places),
+    category, date (ISO string) and description (str or None) and error is None;
+    on failure values is None and error holds the first problem found.
+    """
+    amount = _parse_amount(form.get("amount"))
+    if amount is None:
+        return None, _AMOUNT_ERROR
+
+    category = form.get("category") or ""
+    if category not in CATEGORIES:
+        return None, "Please choose a category."
+
+    raw_date = (form.get("date") or "").strip()
+    try:
+        expense_date = datetime.strptime(raw_date, "%Y-%m-%d").date().isoformat()
+    except ValueError:
+        return None, "Please enter the date as YYYY-MM-DD."
+
+    description = (form.get("description") or "").strip()
+    if len(description) > _MAX_DESCRIPTION:
+        return None, "Description must be 200 characters or fewer."
+
+    values = {
+        # float because the expenses.amount column is REAL
+        "amount": float(amount.quantize(_CENT)),
+        "category": category,
+        "date": expense_date,
+        "description": description or None,
+    }
+    return values, None
 
 
 def _month_bounds(year, month):
@@ -240,14 +306,35 @@ def profile():
     )
 
 
+@app.route("/expenses/add", methods=["GET", "POST"])
+def add_expense():
+    """Show the add-expense form (GET) or save a new expense (POST)."""
+    if not g.current_user:
+        return redirect(url_for("login"))
+
+    form_values = {
+        "amount": "", "category": "", "description": "",
+        "date": date.today().isoformat(),
+    }
+    error = None
+    if request.method == "POST":
+        values, error = _parse_expense_form(request.form)
+        if not error:
+            create_expense(
+                g.current_user["id"], values["amount"], values["category"],
+                values["date"], values["description"],
+            )
+            return redirect(url_for("profile"))
+        form_values = {key: request.form.get(key, "") for key in form_values}
+
+    return render_template(
+        "add_expense.html", categories=CATEGORIES, error=error, form=form_values,
+    )
+
+
 # ------------------------------------------------------------------ #
 # Placeholder routes — students will implement these                  #
 # ------------------------------------------------------------------ #
-
-@app.route("/expenses/add")
-def add_expense():
-    return "Add expense — coming in Step 7"
-
 
 @app.route("/expenses/<int:id>/edit")
 def edit_expense(id):

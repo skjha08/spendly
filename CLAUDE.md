@@ -97,7 +97,7 @@ pytest -s
 | `GET, POST /login` | Implemented — renders `login.html`, starts the session |
 | `GET /logout` | Implemented — clears the session, redirects to `/` |
 | `GET /profile` | Implemented — renders `profile.html`, login required (redirects to `/login`); optional `start`/`end` query params (`YYYY-MM-DD`) filter the dashboard |
-| `GET /expenses/add` | Stub — Step 7 |
+| `GET, POST /expenses/add` | Implemented — renders `add_expense.html`, creates the expense, login required (redirects to `/login`) |
 | `GET /expenses/<id>/edit` | Stub — Step 8 |
 | `GET /expenses/<id>/delete` | Stub — Step 9 |
 
