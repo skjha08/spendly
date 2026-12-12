@@ -23,6 +23,11 @@ SAMPLE_EXPENSES = (
     (27, 32.40, "Food", "Groceries"),
 )
 
+# The categories an expense may use; the add-expense form validates against this.
+CATEGORIES = (
+    "Food", "Transport", "Bills", "Health", "Entertainment", "Shopping", "Other",
+)
+
 
 def get_db():
     """Return a new connection. The caller must close it."""
@@ -92,6 +97,20 @@ def create_user(name, email, password):
         return conn.execute(
             "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
             (name, email.strip().lower(), generate_password_hash(password)),
+        ).lastrowid
+
+
+def create_expense(user_id, amount, category, expense_date, description):
+    """Insert one expense for a user and return the new id.
+
+    Does no validation; the caller passes an ISO date string and a description
+    that is either text or None.
+    """
+    with closing(get_db()) as conn, conn:
+        return conn.execute(
+            "INSERT INTO expenses (user_id, amount, category, date, description)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (user_id, amount, category, expense_date, description),
         ).lastrowid
 
 
