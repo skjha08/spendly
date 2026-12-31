@@ -11,6 +11,9 @@ DB_PATH = Path(__file__).resolve().parent.parent / "expense_tracker.db"
 # verification whether or not the account exists.
 _DUMMY_HASH = generate_password_hash("not-a-real-password")
 
+# Largest id SQLite can store.
+_MAX_ROW_ID = 2**63 - 1
+
 # (day of month, amount, category, description); days <= 28 are valid in any month
 SAMPLE_EXPENSES = (
     (1, 12.50, "Food", "Lunch"),
@@ -114,6 +117,32 @@ def create_expense(user_id, amount, category, expense_date, description):
             " VALUES (?, ?, ?, ?, ?)",
             (user_id, amount, category, expense_date, description),
         ).lastrowid
+
+
+def get_expense_by_id(expense_id, user_id):
+    """Return the expense row if it exists and belongs to user_id, otherwise None."""
+    # sqlite3 raises OverflowError past its 64-bit range; no row can have such an id.
+    if expense_id > _MAX_ROW_ID:
+        return None
+    with closing(get_db()) as conn:
+        return conn.execute(
+            "SELECT id, amount, category, date, description FROM expenses"
+            " WHERE id = ? AND user_id = ?",
+            (expense_id, user_id),
+        ).fetchone()
+
+
+def update_expense(expense_id, user_id, amount, category, expense_date, description):
+    """Update one of a user's expenses and return the number of rows changed.
+
+    Does no validation; the arguments are as for create_expense.
+    """
+    with closing(get_db()) as conn, conn:
+        return conn.execute(
+            "UPDATE expenses SET amount = ?, category = ?, date = ?, description = ?"
+            " WHERE id = ? AND user_id = ?",
+            (amount, category, expense_date, description, expense_id, user_id),
+        ).rowcount
 
 
 def get_user_by_email(email):

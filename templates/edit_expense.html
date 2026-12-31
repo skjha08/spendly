@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+
+{% block title %}Edit expense — Spendly{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/expense_form.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="expense-form-page">
+    <div class="expense-form-container">
+
+        <header class="expense-form-header">
+            <h1 class="expense-form-title">Edit expense</h1>
+            <p class="expense-form-subtitle">Correct the details of this expense.</p>
+        </header>
+
+        <div class="expense-form-card">
+            {% if error %}
+            <div class="expense-form-error" role="alert">{{ error }}</div>
+            {% endif %}
+
+            <form method="post" action="{{ url_for('edit_expense', id=expense_id) }}">
+                {% include "_expense_fields.html" %}
+                <div class="expense-form-actions">
+                    <a href="{{ url_for('profile') }}" class="btn-ghost">Cancel</a>
+                    <button type="submit" class="btn-primary">Save changes</button>
+                </div>
+            </form>
+        </div>
+
+    </div>
+</section>
+{% endblock %}

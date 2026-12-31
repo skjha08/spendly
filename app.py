@@ -7,6 +7,7 @@ from decimal import Decimal
 
 from flask import (
     Flask,
+    abort,
     g,
     redirect,
     render_template,
@@ -21,11 +22,13 @@ from database.db import (  # noqa: F401
     create_user,
     get_category_breakdown,
     get_db,
+    get_expense_by_id,
     get_expense_summary,
     get_recent_expenses,
     get_user_by_id,
     init_db,
     seed_db,
+    update_expense,
     verify_user,
 )
 
@@ -125,7 +128,7 @@ def _parse_amount(raw_amount):
 
 
 def _parse_expense_form(form):
-    """Validate the add-expense form.
+    """Validate the expense form used by both add and edit.
 
     Returns (values, error). On success values holds amount (float, 2 places),
     category, date (ISO string) and description (str or None) and error is None;
@@ -364,14 +367,52 @@ def add_expense():
     )
 
 
+@app.route("/expenses/<int:id>/edit", methods=["GET", "POST"])
+def edit_expense(id):
+    """Show a user's expense pre-filled (GET) or save the changes (POST)."""
+    if not g.current_user:
+        return redirect(url_for("login"))
+    expense = get_expense_by_id(id, g.current_user["id"])
+    if expense is None:
+        abort(404)
+
+    error = None
+    if request.method == "POST":
+        values, error = _parse_expense_form(request.form)
+        if not error:
+            update_expense(
+                id,
+                g.current_user["id"],
+                values["amount"],
+                values["category"],
+                values["date"],
+                values["description"],
+            )
+            return redirect(url_for("profile"))
+        form_values = {
+            key: request.form.get(key, "")
+            for key in ("amount", "category", "date", "description")
+        }
+    else:
+        form_values = {
+            "amount": f"{expense['amount']:.2f}",
+            "category": expense["category"],
+            "date": expense["date"],
+            "description": expense["description"] or "",
+        }
+
+    return render_template(
+        "edit_expense.html",
+        categories=CATEGORIES,
+        error=error,
+        form=form_values,
+        expense_id=id,
+    )
+
+
 # ------------------------------------------------------------------ #
 # Placeholder routes — students will implement these                  #
 # ------------------------------------------------------------------ #
-
-
-@app.route("/expenses/<int:id>/edit")
-def edit_expense(id):
-    return "Edit expense — coming in Step 8"
 
 
 @app.route("/expenses/<int:id>/delete")

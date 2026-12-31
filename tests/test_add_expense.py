@@ -529,8 +529,7 @@ def test_rendered_page_has_no_inline_styles(client):
 # --------------------------------------------------------------------------- #
 
 
-def test_edit_and_delete_are_still_stubs(client):
-    assert "Step 8" in client.get("/expenses/1/edit").get_data(as_text=True)
+def test_delete_is_still_a_stub(client):
     assert "Step 9" in client.get("/expenses/1/delete").get_data(as_text=True)
 
 
@@ -1233,10 +1232,7 @@ def test_claude_md_lists_add_expense_as_implemented():
     assert "Stub" not in row
 
 
-def test_edit_and_delete_stubs_keep_their_step_text(client):
-    assert client.get("/expenses/1/edit").get_data(as_text=True) == (
-        "Edit expense — coming in Step 8"
-    )
+def test_delete_stub_keeps_its_step_text(client):
     assert client.get("/expenses/1/delete").get_data(as_text=True) == (
         "Delete expense — coming in Step 9"
     )
