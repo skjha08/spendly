@@ -20,6 +20,7 @@ from database.db import (  # noqa: F401
     CATEGORIES,
     create_expense,
     create_user,
+    delete_expense_by_id,
     get_category_breakdown,
     get_db,
     get_expense_by_id,
@@ -410,14 +411,20 @@ def edit_expense(id):
     )
 
 
-# ------------------------------------------------------------------ #
-# Placeholder routes — students will implement these                  #
-# ------------------------------------------------------------------ #
-
-
-@app.route("/expenses/<int:id>/delete")
+@app.route("/expenses/<int:id>/delete", methods=["GET", "POST"])
 def delete_expense(id):
-    return "Delete expense — coming in Step 9"
+    """Ask for confirmation (GET) or delete a user's expense (POST)."""
+    if not g.current_user:
+        return redirect(url_for("login"))
+    expense = get_expense_by_id(id, g.current_user["id"])
+    if expense is None:
+        abort(404)
+
+    if request.method == "POST":
+        delete_expense_by_id(id, g.current_user["id"])
+        return redirect(url_for("profile"))
+
+    return render_template("delete_expense.html", expense=expense)
 
 
 if __name__ == "__main__":

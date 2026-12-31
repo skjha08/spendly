@@ -524,15 +524,6 @@ def test_rendered_page_has_no_inline_styles(client):
     assert "<style" not in html
 
 
-# --------------------------------------------------------------------------- #
-# Other stubs                                                                 #
-# --------------------------------------------------------------------------- #
-
-
-def test_delete_is_still_a_stub(client):
-    assert "Step 9" in client.get("/expenses/1/delete").get_data(as_text=True)
-
-
 # =========================================================================== #
 # Additional coverage                                                         #
 # =========================================================================== #
@@ -1230,12 +1221,6 @@ def test_claude_md_lists_add_expense_as_implemented():
     assert "GET, POST" in row
     assert "Implemented" in row
     assert "Stub" not in row
-
-
-def test_delete_stub_keeps_its_step_text(client):
-    assert client.get("/expenses/1/delete").get_data(as_text=True) == (
-        "Delete expense — coming in Step 9"
-    )
 
 
 # --------------------------------------------------------------------------- #
