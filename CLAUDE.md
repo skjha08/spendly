@@ -99,7 +99,7 @@ pytest -s
 | `GET /profile` | Implemented — renders `profile.html`, login required (redirects to `/login`); optional `start`/`end` query params (`YYYY-MM-DD`) filter the dashboard |
 | `GET, POST /expenses/add` | Implemented — renders `add_expense.html`, creates the expense, login required (redirects to `/login`) |
 | `GET, POST /expenses/<id>/edit` | Implemented — renders `edit_expense.html`, updates the expense, login required (redirects to `/login`); 404 if not the user's expense |
-| `GET /expenses/<id>/delete` | Stub — Step 9 |
+| `GET, POST /expenses/<id>/delete` | Implemented — renders `delete_expense.html` to confirm, deletes on POST, login required (redirects to `/login`); 404 if not the user's expense |
 
 **Do not implement a stub route unless the active task explicitly targets that step.**
 

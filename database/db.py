@@ -145,6 +145,17 @@ def update_expense(expense_id, user_id, amount, category, expense_date, descript
         ).rowcount
 
 
+def delete_expense_by_id(expense_id, user_id):
+    """Delete one of a user's expenses and return the number of rows removed."""
+    if expense_id > _MAX_ROW_ID:
+        return 0
+    with closing(get_db()) as conn, conn:
+        return conn.execute(
+            "DELETE FROM expenses WHERE id = ? AND user_id = ?",
+            (expense_id, user_id),
+        ).rowcount
+
+
 def get_user_by_email(email):
     """Return the user row matching the email, or None."""
     with closing(get_db()) as conn:

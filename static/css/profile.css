@@ -390,6 +390,22 @@
     outline-offset: -2px;
 }
 
+.profile-delete {
+    display: inline-block;
+    padding: 0.35rem 0.5rem;
+    color: var(--danger);
+    font-weight: 500;
+}
+
+.profile-delete:hover {
+    text-decoration: underline;
+}
+
+.profile-delete:focus-visible {
+    outline: 2px solid var(--danger);
+    outline-offset: -2px;
+}
+
 .profile-date {
     white-space: nowrap;
     font-variant-numeric: tabular-nums;

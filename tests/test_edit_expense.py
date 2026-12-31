@@ -235,7 +235,3 @@ def test_script_in_description_is_escaped(client):
         html = page(client, url)
         assert "<script>alert(1)</script>" not in html
         assert "&lt;script&gt;" in html
-
-
-def test_delete_is_still_a_stub(client):
-    assert page(client, "/expenses/1/delete") == "Delete expense — coming in Step 9"
