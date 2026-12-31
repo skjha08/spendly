@@ -1,11 +1,20 @@
+import os
 import sqlite3
+import tempfile
 from contextlib import closing
 from datetime import date
 from pathlib import Path
 
 from werkzeug.security import check_password_hash, generate_password_hash
 
-DB_PATH = Path(__file__).resolve().parent.parent / "expense_tracker.db"
+# Vercel's filesystem is read-only apart from the temp directory, and that is
+# wiped whenever an instance is recycled: data there is for the demo only.
+_DB_DIR = (
+    Path(tempfile.gettempdir())
+    if os.environ.get("VERCEL")
+    else Path(__file__).resolve().parent.parent
+)
+DB_PATH = _DB_DIR / "expense_tracker.db"
 
 # Checked against when an email is unknown, so a failed login costs one hash
 # verification whether or not the account exists.

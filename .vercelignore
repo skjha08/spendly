@@ -1,0 +1,11 @@
+venv/
+tests/
+.claude/
+.git/
+.pytest_cache/
+__pycache__/
+*.pyc
+*.db
+.env*
+.DS_Store
+CLAUDE.md

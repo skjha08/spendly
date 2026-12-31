@@ -37,6 +37,12 @@ app = Flask(__name__)
 # DEVELOPMENT-ONLY fallback so the app starts with no setup. Set the
 # SECRET_KEY environment variable to a long random value in any real deployment.
 app.secret_key = os.environ.get("SECRET_KEY", "dev-only-insecure-key-change-me")
+# On Vercel each instance has its own temporary database, so a new account would
+# vanish, and its id could belong to someone else on another instance. Only the
+# seeded demo user, identical everywhere, may sign in there.
+app.config["DEMO_MODE"] = bool(os.environ.get("VERCEL"))
+if app.config["DEMO_MODE"] and not os.environ.get("SECRET_KEY"):
+    raise RuntimeError("Set SECRET_KEY: the development key is public.")
 # Browsers then withhold the session cookie on cross-site POSTs, a first layer
 # against CSRF. Token checks on every form POST are still a separate task.
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
@@ -227,6 +233,12 @@ def landing():
 def register():
     if g.current_user:
         return redirect(url_for("profile"))
+    if app.config["DEMO_MODE"]:
+        return render_template(
+            "register.html",
+            error="Sign-up is off in this demo. Sign in with "
+            "demo@spendly.com and password demo123.",
+        )
     if request.method == "GET":
         return render_template("register.html")
 
