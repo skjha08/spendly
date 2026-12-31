@@ -27,6 +27,7 @@ THIRD = {"name": "Ben Lee", "email": "ben@example.com", "password": "secret123"}
 # Helpers                                                                     #
 # --------------------------------------------------------------------------- #
 
+
 def post_login(client, email=DEMO["email"], password=DEMO["password"]):
     return client.post("/login", data={"email": email, "password": password})
 
@@ -78,9 +79,16 @@ def profile_html(client):
 # create_expense / CATEGORIES                                                 #
 # --------------------------------------------------------------------------- #
 
+
 def test_categories_match_the_seed_data():
     assert db_module.CATEGORIES == (
-        "Food", "Transport", "Bills", "Health", "Entertainment", "Shopping", "Other",
+        "Food",
+        "Transport",
+        "Bills",
+        "Health",
+        "Entertainment",
+        "Shopping",
+        "Other",
     )
     assert {row[2] for row in db_module.SAMPLE_EXPENSES} <= set(db_module.CATEGORIES)
 
@@ -119,6 +127,7 @@ def test_create_expense_belongs_to_one_user_only(app, fetch_user):
 # Access                                                                      #
 # --------------------------------------------------------------------------- #
 
+
 def test_signed_out_get_redirects_to_login(client):
     response = client.get("/expenses/add")
     assert response.status_code == 302
@@ -138,6 +147,7 @@ def test_signed_out_post_redirects_and_inserts_nothing(client, fetch_user):
 # --------------------------------------------------------------------------- #
 # GET                                                                         #
 # --------------------------------------------------------------------------- #
+
 
 def test_get_renders_the_form(client):
     post_login(client)
@@ -159,6 +169,7 @@ def test_get_renders_the_form(client):
 # --------------------------------------------------------------------------- #
 # Valid POST                                                                  #
 # --------------------------------------------------------------------------- #
+
 
 def test_valid_post_inserts_and_redirects_to_profile(client, fetch_user):
     post_login(client)
@@ -286,6 +297,7 @@ def test_description_is_stripped_before_the_length_check(client):
 # Invalid POST                                                                #
 # --------------------------------------------------------------------------- #
 
+
 def assert_rejected(client, user_id, response, message):
     assert response.status_code == 200
     html = response.get_data(as_text=True)
@@ -298,9 +310,27 @@ def assert_rejected(client, user_id, response, message):
 @pytest.mark.parametrize(
     "amount",
     [
-        "0", "0.00", "-5", "abc", "", "   ", "nan", "inf", "-inf", "1.234",
-        "10000000", "9999999.991", "1e2", "1,000", "1_000", "5 5", "+5",
-        "٣", "1" * 21, "--5", "5.5.5",
+        "0",
+        "0.00",
+        "-5",
+        "abc",
+        "",
+        "   ",
+        "nan",
+        "inf",
+        "-inf",
+        "1.234",
+        "10000000",
+        "9999999.991",
+        "1e2",
+        "1,000",
+        "1_000",
+        "5 5",
+        "+5",
+        "٣",
+        "1" * 21,
+        "--5",
+        "5.5.5",
     ],
 )
 def test_invalid_amounts_are_rejected(client, amount):
@@ -374,7 +404,10 @@ def test_category_error_comes_before_date_error(client):
 def test_failed_post_keeps_what_the_user_typed(client):
     sign_in_new_user(client)
     response = post_add(
-        client, amount="1.234", category="Bills", date="2026-03-04",
+        client,
+        amount="1.234",
+        category="Bills",
+        date="2026-03-04",
         description="Phone bill",
     )
     html = response.get_data(as_text=True)
@@ -404,6 +437,7 @@ def test_failed_post_escapes_echoed_values(client):
 # --------------------------------------------------------------------------- #
 # Security                                                                    #
 # --------------------------------------------------------------------------- #
+
 
 def test_user_id_in_the_form_is_ignored(client, fetch_user):
     me = sign_in_new_user(client)
@@ -494,6 +528,7 @@ def test_rendered_page_has_no_inline_styles(client):
 # Other stubs                                                                 #
 # --------------------------------------------------------------------------- #
 
+
 def test_edit_and_delete_are_still_stubs(client):
     assert "Step 8" in client.get("/expenses/1/edit").get_data(as_text=True)
     assert "Step 9" in client.get("/expenses/1/delete").get_data(as_text=True)
@@ -502,6 +537,7 @@ def test_edit_and_delete_are_still_stubs(client):
 # =========================================================================== #
 # Additional coverage                                                         #
 # =========================================================================== #
+
 
 def this_month_range():
     today = date.today()
@@ -542,6 +578,7 @@ def get_form_html(client):
 # --------------------------------------------------------------------------- #
 # create_expense: extra contract                                              #
 # --------------------------------------------------------------------------- #
+
 
 def test_create_expense_returns_distinct_increasing_ids(app):
     user_id = db_module.create_user("Asha Rao", "asha@example.com", "secret123")
@@ -586,13 +623,18 @@ def test_create_expense_does_not_change_other_rows(app, fetch_user):
 # _parse_expense_form contract                                                #
 # --------------------------------------------------------------------------- #
 
+
 def test_parse_expense_form_success_returns_clean_values_and_no_error():
-    values, error = app_module._parse_expense_form(MultiDict({
-        "amount": " 12.50 ",
-        "category": "Food",
-        "date": "2026-1-5",
-        "description": "  Lunch  ",
-    }))
+    values, error = app_module._parse_expense_form(
+        MultiDict(
+            {
+                "amount": " 12.50 ",
+                "category": "Food",
+                "date": "2026-1-5",
+                "description": "  Lunch  ",
+            }
+        )
+    )
     assert error is None
     assert values["amount"] == 12.5
     assert values["category"] == "Food"
@@ -624,9 +666,9 @@ def test_parse_expense_form_failure_returns_none_and_one_message(overrides, mess
 
 
 def test_parse_expense_form_reports_the_first_failure_in_spec_order():
-    form = MultiDict(valid_form(
-        amount="abc", category="Nope", date="garbage", description="x" * 201
-    ))
+    form = MultiDict(
+        valid_form(amount="abc", category="Nope", date="garbage", description="x" * 201)
+    )
     assert app_module._parse_expense_form(form)[1] == AMOUNT_ERROR
     form["amount"] = "1"
     assert app_module._parse_expense_form(form)[1] == CATEGORY_ERROR
@@ -639,6 +681,7 @@ def test_parse_expense_form_reports_the_first_failure_in_spec_order():
 # --------------------------------------------------------------------------- #
 # Form markup (GET)                                                           #
 # --------------------------------------------------------------------------- #
+
 
 def test_form_page_title_and_heading(client):
     html = get_form_html(client)
@@ -756,7 +799,7 @@ def test_cancel_link_goes_to_profile_and_adds_nothing(client, fetch_user):
     before = expense_count(user_id)
     cancel = re.search(r'<a[^>]*href="([^"]*)"[^>]*>\s*Cancel\s*</a>', html)
     if cancel is None:
-        cancel = re.search(r'<a[^>]*>\s*Cancel\s*</a>', html)
+        cancel = re.search(r"<a[^>]*>\s*Cancel\s*</a>", html)
     assert cancel is not None
     assert 'href="/profile"' in cancel.group(0)
     assert client.get("/profile").status_code == 200
@@ -780,12 +823,11 @@ def test_add_expense_only_allows_get_and_post(client, method):
 # Profile page links                                                          #
 # --------------------------------------------------------------------------- #
 
+
 def test_profile_header_add_expense_link_points_at_the_form(client):
     post_login(client)
     html = profile_html(client)
-    assert re.search(
-        r'<a[^>]*href="/expenses/add"[^>]*>\s*Add expense\s*</a>', html
-    )
+    assert re.search(r'<a[^>]*href="/expenses/add"[^>]*>\s*Add expense\s*</a>', html)
 
 
 def test_profile_empty_state_add_expense_link_points_at_the_form(client):
@@ -809,6 +851,7 @@ def test_following_the_profile_add_expense_link_opens_the_form(client):
 # --------------------------------------------------------------------------- #
 # Redirect behaviour                                                          #
 # --------------------------------------------------------------------------- #
+
 
 def test_following_the_redirect_lands_on_profile_with_the_new_row(client):
     sign_in_new_user(client)
@@ -841,10 +884,16 @@ def test_signed_out_post_with_invalid_data_still_redirects_to_login(client, fetc
 # Profile display of the new expense                                          #
 # --------------------------------------------------------------------------- #
 
+
 def test_new_expense_row_shows_amount_category_and_date_on_profile(client):
     sign_in_new_user(client)
-    post_add(client, amount="12.5", category="Health", date="2026-1-5",
-             description="Pharmacy")
+    post_add(
+        client,
+        amount="12.5",
+        category="Health",
+        date="2026-1-5",
+        description="Pharmacy",
+    )
     html = profile_html(client)
     assert "₹12.50" in html
     assert '<span class="profile-tag">Health</span>' in html
@@ -915,11 +964,16 @@ def test_description_surrounding_whitespace_is_stripped_on_save(client):
 # Date filter interaction                                                     #
 # --------------------------------------------------------------------------- #
 
+
 def test_expense_dated_this_month_appears_under_this_month_filter(client):
     user_id = sign_in_new_user(client)
     start, end = this_month_range()
-    post_add(client, date=date.today().isoformat(), amount="7.25",
-             description="This month purchase")
+    post_add(
+        client,
+        date=date.today().isoformat(),
+        amount="7.25",
+        description="This month purchase",
+    )
     html = filtered_profile(client, start, end)
     assert "This month purchase" in html
     assert "No expenses in this period" not in html
@@ -963,10 +1017,18 @@ def test_expense_on_the_last_day_of_last_month_is_in_last_month_only(client):
     last_start, last_end = last_month_range()
     this_start, this_end = this_month_range()
     post_add(client, date=last_end)
-    assert db_module.get_expense_summary(
-        user_id, start_date=last_start, end_date=last_end)["expense_count"] == 1
-    assert db_module.get_expense_summary(
-        user_id, start_date=this_start, end_date=this_end)["expense_count"] == 0
+    assert (
+        db_module.get_expense_summary(
+            user_id, start_date=last_start, end_date=last_end
+        )["expense_count"]
+        == 1
+    )
+    assert (
+        db_module.get_expense_summary(
+            user_id, start_date=this_start, end_date=this_end
+        )["expense_count"]
+        == 0
+    )
 
 
 def test_unpadded_date_is_found_by_the_date_filter(client):
@@ -986,14 +1048,18 @@ def test_adding_last_month_expense_for_demo_changes_only_last_month_counts(
     last_start, last_end = last_month_range()
     this_start, this_end = this_month_range()
     last_before = db_module.get_expense_summary(
-        user_id, start_date=last_start, end_date=last_end)
+        user_id, start_date=last_start, end_date=last_end
+    )
     this_before = db_module.get_expense_summary(
-        user_id, start_date=this_start, end_date=this_end)
+        user_id, start_date=this_start, end_date=this_end
+    )
     post_add(client, date=last_start, amount="15.00")
     last_after = db_module.get_expense_summary(
-        user_id, start_date=last_start, end_date=last_end)
+        user_id, start_date=last_start, end_date=last_end
+    )
     this_after = db_module.get_expense_summary(
-        user_id, start_date=this_start, end_date=this_end)
+        user_id, start_date=this_start, end_date=this_end
+    )
     assert last_after["expense_count"] == last_before["expense_count"] + 1
     assert last_after["total_spent"] == pytest.approx(last_before["total_spent"] + 15.0)
     assert this_after == this_before
@@ -1002,6 +1068,7 @@ def test_adding_last_month_expense_for_demo_changes_only_last_month_counts(
 # --------------------------------------------------------------------------- #
 # Rejections leave everything unchanged                                       #
 # --------------------------------------------------------------------------- #
+
 
 @pytest.mark.parametrize(
     "overrides",
@@ -1044,7 +1111,9 @@ def test_each_error_keeps_every_submitted_value(client, overrides, message):
     assert f'value="{submitted["date"]}"' in html
     assert f'value="{submitted["description"]}"' in html
     if submitted["category"] in db_module.CATEGORIES:
-        assert re.search(rf'<option value="{submitted["category"]}"[^>]*\bselected', html)
+        assert re.search(
+            rf'<option value="{submitted["category"]}"[^>]*\bselected', html
+        )
 
 
 def test_error_message_is_shown_above_the_form_in_the_alert_element(client):
@@ -1069,6 +1138,7 @@ def test_only_one_error_message_is_shown(client):
 # Ownership                                                                   #
 # --------------------------------------------------------------------------- #
 
+
 @pytest.mark.parametrize("fake_id", ["999999", "abc", "", "-1"])
 def test_bogus_user_id_in_the_form_is_ignored(client, fake_id):
     me = sign_in_new_user(client)
@@ -1076,9 +1146,12 @@ def test_bogus_user_id_in_the_form_is_ignored(client, fake_id):
     assert response.status_code == 302
     assert expense_count(me) == 1
     with closing(db_module.get_db()) as conn:
-        assert conn.execute(
-            "SELECT COUNT(*) FROM expenses WHERE user_id = ?", (999999,)
-        ).fetchone()[0] == 0
+        assert (
+            conn.execute(
+                "SELECT COUNT(*) FROM expenses WHERE user_id = ?", (999999,)
+            ).fetchone()[0]
+            == 0
+        )
 
 
 def test_new_expense_does_not_change_the_demo_dashboard(client, app, fetch_user):
@@ -1122,6 +1195,7 @@ def test_sql_text_in_description_is_shown_as_text_and_table_survives(client):
 # Source and documentation checks                                             #
 # --------------------------------------------------------------------------- #
 
+
 def test_template_uses_url_for_and_has_no_hardcoded_urls_or_scripts():
     source = read_source("templates", "add_expense.html")
     assert "url_for('add_expense')" in source
@@ -1135,8 +1209,11 @@ def test_template_uses_url_for_and_has_no_hardcoded_urls_or_scripts():
 def test_expense_form_css_defines_the_documented_classes():
     css = read_source("static", "css", "expense_form.css")
     for selector in (
-        ".expense-form-page", ".expense-form-card", ".expense-form-error",
-        ".expense-form-amount", ".expense-form-actions",
+        ".expense-form-page",
+        ".expense-form-card",
+        ".expense-form-error",
+        ".expense-form-amount",
+        ".expense-form-actions",
     ):
         assert selector in css
     assert "720px" in css
@@ -1168,6 +1245,7 @@ def test_edit_and_delete_stubs_keep_their_step_text(client):
 # --------------------------------------------------------------------------- #
 # Session cookie                                                              #
 # --------------------------------------------------------------------------- #
+
 
 def test_session_cookie_is_samesite_lax(client):
     response = post_login(client)
