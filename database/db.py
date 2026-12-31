@@ -11,6 +11,9 @@ DB_PATH = Path(__file__).resolve().parent.parent / "expense_tracker.db"
 # verification whether or not the account exists.
 _DUMMY_HASH = generate_password_hash("not-a-real-password")
 
+# Largest id SQLite can store.
+_MAX_ROW_ID = 2**63 - 1
+
 # (day of month, amount, category, description); days <= 28 are valid in any month
 SAMPLE_EXPENSES = (
     (1, 12.50, "Food", "Lunch"),
@@ -25,7 +28,13 @@ SAMPLE_EXPENSES = (
 
 # The categories an expense may use; the add-expense form validates against this.
 CATEGORIES = (
-    "Food", "Transport", "Bills", "Health", "Entertainment", "Shopping", "Other",
+    "Food",
+    "Transport",
+    "Bills",
+    "Health",
+    "Entertainment",
+    "Shopping",
+    "Other",
 )
 
 
@@ -40,8 +49,7 @@ def get_db():
 def init_db():
     """Create the tables if they do not exist."""
     with closing(get_db()) as conn, conn:
-        conn.execute(
-            """
+        conn.execute("""
             CREATE TABLE IF NOT EXISTS users (
                 id            INTEGER PRIMARY KEY AUTOINCREMENT,
                 name          TEXT NOT NULL,
@@ -49,10 +57,8 @@ def init_db():
                 password_hash TEXT NOT NULL,
                 created_at    TEXT DEFAULT (datetime('now'))
             )
-            """
-        )
-        conn.execute(
-            """
+            """)
+        conn.execute("""
             CREATE TABLE IF NOT EXISTS expenses (
                 id          INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id     INTEGER NOT NULL REFERENCES users (id),
@@ -62,8 +68,7 @@ def init_db():
                 description TEXT,
                 created_at  TEXT DEFAULT (datetime('now'))
             )
-            """
-        )
+            """)
 
 
 def seed_db():
@@ -112,6 +117,32 @@ def create_expense(user_id, amount, category, expense_date, description):
             " VALUES (?, ?, ?, ?, ?)",
             (user_id, amount, category, expense_date, description),
         ).lastrowid
+
+
+def get_expense_by_id(expense_id, user_id):
+    """Return the expense row if it exists and belongs to user_id, otherwise None."""
+    # sqlite3 raises OverflowError past its 64-bit range; no row can have such an id.
+    if expense_id > _MAX_ROW_ID:
+        return None
+    with closing(get_db()) as conn:
+        return conn.execute(
+            "SELECT id, amount, category, date, description FROM expenses"
+            " WHERE id = ? AND user_id = ?",
+            (expense_id, user_id),
+        ).fetchone()
+
+
+def update_expense(expense_id, user_id, amount, category, expense_date, description):
+    """Update one of a user's expenses and return the number of rows changed.
+
+    Does no validation; the arguments are as for create_expense.
+    """
+    with closing(get_db()) as conn, conn:
+        return conn.execute(
+            "UPDATE expenses SET amount = ?, category = ?, date = ?, description = ?"
+            " WHERE id = ? AND user_id = ?",
+            (amount, category, expense_date, description, expense_id, user_id),
+        ).rowcount
 
 
 def get_user_by_email(email):
@@ -176,7 +207,8 @@ def get_expense_summary(user_id, start_date=None, end_date=None):
             (user_id, *params),
         ).fetchone()
         top = conn.execute(
-            "SELECT category FROM expenses WHERE user_id = ?" + clause
+            "SELECT category FROM expenses WHERE user_id = ?"
+            + clause
             + " GROUP BY category"
             " ORDER BY ROUND(SUM(amount), 2) DESC, category ASC LIMIT 1",
             (user_id, *params),
@@ -219,15 +251,18 @@ def get_category_breakdown(user_id, start_date=None, end_date=None):
     with closing(get_db()) as conn:
         rows = conn.execute(
             "SELECT category, SUM(amount) AS total, COUNT(*) AS count"
-            " FROM expenses WHERE user_id = ?" + clause
-            + " GROUP BY category"
+            " FROM expenses WHERE user_id = ?" + clause + " GROUP BY category"
             " ORDER BY ROUND(SUM(amount), 2) DESC, category ASC",
             (user_id, *params),
         ).fetchall()
     pcts = _whole_percentages([row["total"] for row in rows])
     return [
-        {"category": row["category"], "total": row["total"],
-         "count": row["count"], "pct": pct}
+        {
+            "category": row["category"],
+            "total": row["total"],
+            "count": row["count"],
+            "pct": pct,
+        }
         for row, pct in zip(rows, pcts)
     ]
 
@@ -241,7 +276,6 @@ def get_recent_expenses(user_id, limit=10, start_date=None, end_date=None):
     with closing(get_db()) as conn:
         return conn.execute(
             "SELECT id, date, category, description, amount FROM expenses"
-            " WHERE user_id = ?" + clause
-            + " ORDER BY date DESC, id DESC LIMIT ?",
+            " WHERE user_id = ?" + clause + " ORDER BY date DESC, id DESC LIMIT ?",
             (user_id, *params, limit),
         ).fetchall()

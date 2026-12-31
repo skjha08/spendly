@@ -6,12 +6,29 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from flask import (
-    Flask, g, redirect, render_template, request, session, url_for,
+    Flask,
+    abort,
+    g,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
 )
 
 from database.db import (  # noqa: F401
-    CATEGORIES, create_expense, create_user, get_category_breakdown, get_db,
-    get_expense_summary, get_recent_expenses, get_user_by_id, init_db, seed_db,
+    CATEGORIES,
+    create_expense,
+    create_user,
+    get_category_breakdown,
+    get_db,
+    get_expense_by_id,
+    get_expense_summary,
+    get_recent_expenses,
+    get_user_by_id,
+    init_db,
+    seed_db,
+    update_expense,
     verify_user,
 )
 
@@ -33,8 +50,12 @@ def _is_valid_email(email):
     if any(char.isspace() for char in email) or email.count("@") != 1:
         return False
     local, _, domain = email.partition("@")
-    return bool(local) and "." in domain and not domain.startswith(".") \
+    return (
+        bool(local)
+        and "." in domain
+        and not domain.startswith(".")
         and not domain.endswith(".")
+    )
 
 
 def _initials(name):
@@ -107,7 +128,7 @@ def _parse_amount(raw_amount):
 
 
 def _parse_expense_form(form):
-    """Validate the add-expense form.
+    """Validate the expense form used by both add and edit.
 
     Returns (values, error). On success values holds amount (float, 2 places),
     category, date (ISO string) and description (str or None) and error is None;
@@ -158,8 +179,11 @@ def _date_presets(today):
     return [
         {"label": "This month", "start": this_start, "end": this_end},
         {"label": "Last month", "start": last_start, "end": last_end},
-        {"label": "This year", "start": date(today.year, 1, 1).isoformat(),
-         "end": date(today.year, 12, 31).isoformat()},
+        {
+            "label": "This year",
+            "start": date(today.year, 1, 1).isoformat(),
+            "end": date(today.year, 12, 31).isoformat(),
+        },
         {"label": "All time", "start": None, "end": None},
     ]
 
@@ -191,6 +215,7 @@ def inject_current_user():
 # ------------------------------------------------------------------ #
 # Routes                                                              #
 # ------------------------------------------------------------------ #
+
 
 @app.route("/")
 def landing():
@@ -295,7 +320,9 @@ def profile():
         "profile.html",
         user=user,
         summary=get_expense_summary(current["id"], start_date=start, end_date=end),
-        categories=get_category_breakdown(current["id"], start_date=start, end_date=end),
+        categories=get_category_breakdown(
+            current["id"], start_date=start, end_date=end
+        ),
         recent=get_recent_expenses(current["id"], start_date=start, end_date=end),
         filter_start=start,
         filter_end=end,
@@ -313,7 +340,9 @@ def add_expense():
         return redirect(url_for("login"))
 
     form_values = {
-        "amount": "", "category": "", "description": "",
+        "amount": "",
+        "category": "",
+        "description": "",
         "date": date.today().isoformat(),
     }
     error = None
@@ -321,24 +350,69 @@ def add_expense():
         values, error = _parse_expense_form(request.form)
         if not error:
             create_expense(
-                g.current_user["id"], values["amount"], values["category"],
-                values["date"], values["description"],
+                g.current_user["id"],
+                values["amount"],
+                values["category"],
+                values["date"],
+                values["description"],
             )
             return redirect(url_for("profile"))
         form_values = {key: request.form.get(key, "") for key in form_values}
 
     return render_template(
-        "add_expense.html", categories=CATEGORIES, error=error, form=form_values,
+        "add_expense.html",
+        categories=CATEGORIES,
+        error=error,
+        form=form_values,
+    )
+
+
+@app.route("/expenses/<int:id>/edit", methods=["GET", "POST"])
+def edit_expense(id):
+    """Show a user's expense pre-filled (GET) or save the changes (POST)."""
+    if not g.current_user:
+        return redirect(url_for("login"))
+    expense = get_expense_by_id(id, g.current_user["id"])
+    if expense is None:
+        abort(404)
+
+    error = None
+    if request.method == "POST":
+        values, error = _parse_expense_form(request.form)
+        if not error:
+            update_expense(
+                id,
+                g.current_user["id"],
+                values["amount"],
+                values["category"],
+                values["date"],
+                values["description"],
+            )
+            return redirect(url_for("profile"))
+        form_values = {
+            key: request.form.get(key, "")
+            for key in ("amount", "category", "date", "description")
+        }
+    else:
+        form_values = {
+            "amount": f"{expense['amount']:.2f}",
+            "category": expense["category"],
+            "date": expense["date"],
+            "description": expense["description"] or "",
+        }
+
+    return render_template(
+        "edit_expense.html",
+        categories=CATEGORIES,
+        error=error,
+        form=form_values,
+        expense_id=id,
     )
 
 
 # ------------------------------------------------------------------ #
 # Placeholder routes — students will implement these                  #
 # ------------------------------------------------------------------ #
-
-@app.route("/expenses/<int:id>/edit")
-def edit_expense(id):
-    return "Edit expense — coming in Step 8"
 
 
 @app.route("/expenses/<int:id>/delete")
